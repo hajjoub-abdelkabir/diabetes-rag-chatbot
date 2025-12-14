@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مساعد السكري الذكي</title>
+    <!-- Tailwind CSS for Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1a1a1a; color: #e5e5e5; }
+        .chat-container { height: calc(100vh - 140px); }
+        .message-bot { background-color: #2d2d2d; border-radius: 15px 15px 0 15px; }
+        .message-user { background-color: #2563eb; color: white; border-radius: 15px 15px 15px 0; }
+        .typing-dot { animation: typing 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Header -->
+    <header class="bg-[#2d2d2d] p-4 shadow-md flex items-center justify-between z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
+                <i class="fa-solid fa-user-doctor text-xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg">مساعد السكري الذكي</h1>
+                <p class="text-xs text-gray-400">مدعوم بتقنية RAG و Llama 3</p>
+            </div>
+        </div>
+        <div class="text-green-500 text-sm flex items-center gap-2">
+            <span class="relative flex h-3 w-3">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+            </span>
+            متصل
+        </div>
+    </header>
+
+    <!-- Chat Area -->
+    <main id="chat-box" class="flex-1 overflow-y-auto p-4 space-y-4 chat-container scroll-smooth">
+        
+        <!-- Welcome Message -->
+        <div class="flex flex-col items-center justify-center h-full text-center space-y-4" id="welcome-screen">
+            <div class="w-20 h-20 bg-[#2d2d2d] rounded-full flex items-center justify-center mb-4">
+                <i class="fa-solid fa-heart-pulse text-4xl text-blue-500"></i>
+            </div>
+            <h2 class="text-2xl font-bold">مرحباً بك! أنا هنا لمساعدتك</h2>
+            <p class="text-gray-400 max-w-md">يمكنك سؤالي عن أعراض السكري، طرق الوقاية، التغذية المناسبة، أو أي معلومات موجودة في دليلك الطبي.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 w-full max-w-2xl mt-8">
+                <button onclick="sendQuickMsg('ما هي أعراض السكري؟')" class="p-3 bg-[#2d2d2d] hover:bg-[#3d3d3d] rounded-lg text-sm transition text-right">ما هي أعراض السكري؟</button>
+                <button onclick="sendQuickMsg('كيف يمكن الوقاية من السكري؟')" class="p-3 bg-[#2d2d2d] hover:bg-[#3d3d3d] rounded-lg text-sm transition text-right">كيف يمكن الوقاية من السكري؟</button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Input Area -->
+    <footer class="bg-[#1a1a1a] p-4">
+        <div class="max-w-4xl mx-auto relative">
+            <form id="chat-form" class="flex gap-2 items-end bg-[#2d2d2d] p-2 rounded-2xl border border-gray-700 focus-within:border-blue-500 transition">
+                <textarea id="user-input" rows="1" class="w-full bg-transparent text-white p-3 focus:outline-none resize-none max-h-32" placeholder="اكتب سؤالك هنا..." oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'"></textarea>
+                <button type="submit" id="send-btn" class="p-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+            <p class="text-center text-xs text-gray-500 mt-2">يمكن للنظام أن يخطئ. تأكد دائماً من المعلومات الطبية من طبيب مختص.</p>
+        </div>
+    </footer>
+
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const welcomeScreen = document.getElementById('welcome-screen');
+
+        function sendQuickMsg(msg) {
+            userInput.value = msg;
+            handleChat(new Event('submit'));
+        }
+
+        function addMessage(content, sender) {
+            if (welcomeScreen) welcomeScreen.style.display = 'none';
+            
+            const div = document.createElement('div');
+            const isBot = sender === 'bot';
+            
+            div.className = `flex w-full ${isBot ? 'justify-start' : 'justify-end'}`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = `max-w-[85%] p-4 text-sm md:text-base shadow-sm ${isBot ? 'message-bot' : 'message-user'}`;
+            
+            // Parse Markdown for bot, plain text for user
+            bubble.innerHTML = isBot ? marked.parse(content) : content.replace(/\n/g, '<br>');
+            
+            div.appendChild(bubble);
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return bubble;
+        }
+
+        function showLoading() {
+            const div = document.createElement('div');
+            div.className = 'flex w-full justify-start';
+            div.id = 'loading-indicator';
+            div.innerHTML = `
+                <div class="message-bot p-4 flex gap-1 items-center">
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                </div>
+            `;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function removeLoading() {
+            const loading = document.getElementById('loading-indicator');
+            if (loading) loading.remove();
+        }
+
+        async function handleChat(e) {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // 1. Show User Message
+            addMessage(message, 'user');
+            userInput.value = '';
+            userInput.style.height = 'auto';
+            sendBtn.disabled = true;
+
+            // 2. Show Loading
+            showLoading();
+
+            try {
+                // 3. Call API
+                const response = await fetch('http://localhost:8000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+
+                const data = await response.json();
+                
+                // 4. Show Bot Response
+                removeLoading();
+                if (response.ok) {
+                    addMessage(data.response, 'bot');
+                } else {
+                    addMessage("❌ عذراً، حدث خطأ في الخادم. حاول مرة أخرى.", 'bot');
+                }
+
+            } catch (error) {
+                removeLoading();
+                addMessage("❌ تعذر الاتصال بالخادم. تأكد من تشغيل api.py", 'bot');
+                console.error(error);
+            } finally {
+                sendBtn.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        chatForm.addEventListener('submit', handleChat);
+        
+        // Handle Enter key to send (Shift+Enter for new line)
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleChat(e);
+            }
+        });
+    </script>
+</body>
+</html>
