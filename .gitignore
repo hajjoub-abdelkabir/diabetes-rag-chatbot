@@ -18,9 +18,8 @@ secrets.*
 *.key
 *.p12
 *.pfx
-*.db
-*.sqlite
-*.sqlite3
-*.sql
+backups/
+dumps/
+local-data/
 *.dump
 *.dmp
